@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-pod
+  namespace: infra-smoke-tests
+  labels:
+    app: smoke-test-client
+  annotations:
+    checkov.io/skip1: CKV_K8S_8=One-shot smoke-test pod exits after its request completes
+    checkov.io/skip2: CKV_K8S_9=One-shot smoke-test pod exits after its request completes
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test-pod
+      image: busybox:1.36@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+      imagePullPolicy: Always
+      command:
+        - wget
+      args:
+        - -q
+        - --timeout=10
+        - -O-
+        - http://nginx
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi

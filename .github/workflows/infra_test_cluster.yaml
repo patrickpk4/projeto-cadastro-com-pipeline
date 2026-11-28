@@ -98,12 +98,7 @@ jobs:
           kubectl apply -f ./infra/testeEks/nginx.yaml
           kubectl rollout status deployment/nginx -n infra-smoke-tests --timeout=60s
 
-          kubectl run test-pod \
-            --namespace=infra-smoke-tests \
-            --labels=app=smoke-test-client \
-            --image=busybox:1.36 \
-            --restart=Never \
-            -- wget -q --timeout=10 -O- http://nginx
+          kubectl apply -f ./infra/testeEks/test-client.yaml
           if ! kubectl wait \
             --for=jsonpath='{.status.phase}'=Succeeded \
             pod/test-pod \
