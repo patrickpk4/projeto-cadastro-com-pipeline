@@ -9,6 +9,7 @@ metadata:
     checkov.io/skip1: CKV_K8S_8=One-shot smoke-test pod exits after its request completes
     checkov.io/skip2: CKV_K8S_9=One-shot smoke-test pod exits after its request completes
 spec:
+  restartPolicy: Never
   automountServiceAccountToken: false
   securityContext:
     runAsNonRoot: true
