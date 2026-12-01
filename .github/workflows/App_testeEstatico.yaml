@@ -1,65 +1,89 @@
-name: teste estatico no app .net
+name: Pipeline de qualidade e testes do App
 
 on:
   push:
+    # Build, testes e CodeQL também rodam em feature/hotfix; o push na main dispara a análise Sonar pós-merge.
     branches: [feature/**, hotfix/**, main]
-
-    paths:
-      - 'src/**'  
-
-  pull_request:
-    branches: [main]  
-
     paths:
       - 'src/**'
-    
+      - '.github/workflows/App_testeEstatico.yaml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - '.github/workflows/App_testeEstatico.yaml'
+
+# Permissão padrão mínima; cada job amplia permissões somente quando necessário.
+permissions:
+  contents: read
+
 jobs:
-  teste_unitario:
-    permissions:
-      contents: read 
-      id-token: write
-    name: Teste Unitário
+  compilacao:
+    name: 1 - Compilação da solução
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
+      # Disponibiliza o código do commit que será validado.
+      - name: Checkout do código
         uses: actions/checkout@v4
 
-      - name: Setup .NET
+      # Instala o SDK usado pelos projetos da solução.
+      - name: Configurar .NET 8
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
-      - name: Restore dependencies
-        run: dotnet restore ./src/tests/PedeLogo.Catalogo.UnitTests/PedeLogo.Catalogo.UnitTests.csproj
+      # Baixa as dependências antes de compilar todos os projetos em Release.
+      - name: Restaurar dependências
+        run: dotnet restore ./src/PedeLogo.Catalogo.sln
 
-      - name: Run tests
-        run:  |
-           dotnet test ./src/tests/PedeLogo.Catalogo.UnitTests/PedeLogo.Catalogo.UnitTests.csproj  \
-           --verbosity normal \
-           --logger "trx;LogFileName=test_results.trx" \
-           --results-directory ./TestResults \
-           --collect:"XPlat Code Coverage" \
-           -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+      - name: Compilar solução
+        run: dotnet build ./src/PedeLogo.Catalogo.sln --configuration Release --no-restore
 
+  testes_unitarios:
+    name: 2 - Testes unitários
+    needs: compilacao
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
 
-      - name: Upload Test Results
+      - name: Configurar .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      # Executa apenas os testes unitários e gera TRX e cobertura OpenCover para o SonarCloud.
+      - name: Executar testes unitários e coletar cobertura
+        run: |
+          dotnet test ./src/tests/PedeLogo.Catalogo.UnitTests/PedeLogo.Catalogo.UnitTests.csproj \
+            --configuration Release \
+            --verbosity normal \
+            --logger "trx;LogFileName=unit-test-results.trx" \
+            --results-directory ./TestResults/Unit \
+            --collect:"XPlat Code Coverage" \
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+
+      # Preserva resultados e cobertura mesmo quando algum teste falha.
+      - name: Publicar resultados e cobertura
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-${{ github.sha }}
-          path: ./TestResults/
+          name: unit-test-results-${{ github.sha }}
+          path: ./TestResults/Unit/
+          if-no-files-found: warn
+          retention-days: 2
 
-  integration_test:
-    permissions:
-      contents: read 
-      id-token: write
-    name: Teste de Integração
+  testes_integracao:
+    name: 3 - Testes de integração com MongoDB
+    needs: compilacao
     runs-on: ubuntu-latest
     services:
+      # Banco efêmero exclusivo deste job; as credenciais vêm dos secrets de CI existentes.
       mongodb:
         image: mongo:4.4.0
         env:
-          MONGO_INITDB_ROOT_USERNAME: ${{ secrets.mongo_user}}
-          MONGO_INITDB_ROOT_PASSWORD: ${{ secrets.mongo_pwd}}
+          MONGO_INITDB_ROOT_USERNAME: ${{ secrets.mongo_user }}
+          MONGO_INITDB_ROOT_PASSWORD: ${{ secrets.mongo_pwd }}
           Mongo__DataBase: admin
         ports:
           - 27017:27017
@@ -69,100 +93,144 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - name: Checkout code
+      - name: Checkout do código
         uses: actions/checkout@v4
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v3
+      - name: Configurar .NET 8
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
-      - name: Restore dependencies
-        run: dotnet restore ./src/tests/PedeLogo.Catalogo.IntegrationTests/PedeLogo.Catalogo.IntegrationTests.csproj
-
-      - name: Run integration tests
+      # Aguarda o MongoDB do service container e exercita a API contra esse banco.
+      - name: Executar testes de integração e coletar cobertura
         env:
           MONGO_CONNECTION_STRING: mongodb://${{ secrets.mongo_user }}:${{ secrets.mongo_pwd }}@localhost:27017/?authSource=admin
-        run:  |
-           dotnet test ./src/tests/PedeLogo.Catalogo.IntegrationTests/PedeLogo.Catalogo.IntegrationTests.csproj  \
-           --verbosity normal \
-           --logger "trx;LogFileName=integration_test_results.trx" \
-            --results-directory ./TestResults \
-           --warnaserror:false \
-           --collect:"XPlat Code Coverage" \
-           -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+        run: |
+          dotnet test ./src/tests/PedeLogo.Catalogo.IntegrationTests/PedeLogo.Catalogo.IntegrationTests.csproj \
+            --configuration Release \
+            --verbosity normal \
+            --logger "trx;LogFileName=integration-test-results.trx" \
+            --results-directory ./TestResults/Integration \
+            --collect:"XPlat Code Coverage" \
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
 
-      - name: Upload Integration Test Results
+      # Mantém evidências de integração e cobertura para diagnóstico e análise de código novo.
+      - name: Publicar resultados e cobertura
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: integration-test-results-${{ github.sha }} 
-          path: ./TestResults/    
+          name: integration-test-results-${{ github.sha }}
+          path: ./TestResults/Integration/
+          if-no-files-found: warn
+          retention-days: 7
+
+  codeql:
+    name: 4 - SAST com CodeQL
+    needs: compilacao
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      # Inicializa a análise C# com regras de segurança estendidas.
+      - name: Inicializar CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: csharp
+          build-mode: manual
+          queries: security-extended
+
+      - name: Configurar .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      # O build manual permite ao CodeQL observar a compilação dos projetos C#.
+      - name: Compilar para análise CodeQL
+        run: dotnet build ./src/PedeLogo.Catalogo.sln --configuration Release
+
+      # Envia os resultados para a aba Security / Code scanning do GitHub.
+      - name: Analisar e publicar resultados CodeQL
+        uses: github/codeql-action/analyze@v4
 
   sonarcloud:
-    needs: [teste_unitario, integration_test]
-    permissions:
-      contents: read 
-      id-token: write
-    name: SonarCloud Analysis
+    name: 5 - SonarCloud, cobertura e Quality Gate
+    # No plano Free, somente a main é analisada; PRs são analisados após o merge, não antes.
+    # Build, testes e CodeQL continuam validando feature/hotfix e PRs antes do merge.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [testes_unitarios, testes_integracao]
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
+      - name: Checkout completo do código
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Download test and coverage results
+      # Reúne as coberturas OpenCover dos dois projetos de teste no mesmo workspace.
+      - name: Baixar resultados e cobertura dos testes
         uses: actions/download-artifact@v4
         with:
-          pattern: '*-results-${{ github.sha }}'
+          pattern: '*-test-results-${{ github.sha }}'
           path: ./TestResults
           merge-multiple: true
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v3
+      - name: Configurar .NET 8
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
-      - name: Set up JDK 17
+      # O scanner .NET requer Java para executar a análise SonarCloud.
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
-          distribution: 'temurin'    
+          distribution: temurin
 
-      - name: Install SonarScanner for .NET
-        run: dotnet tool install --global dotnet-sonarscanner   
+      - name: Instalar SonarScanner para .NET
+        run: dotnet tool install --global dotnet-sonarscanner
 
-      - name: begin scanner
+      # Inicia a análise e aponta para todos os relatórios gerados pelos testes.
+      - name: Iniciar análise SonarCloud
+        env:
+          SONAR_PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY }}
+          SONAR_ORGANIZATION: ${{ secrets.SONAR_ORGANIZATION }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
+          
           dotnet sonarscanner begin \
-            /k:"${{ secrets.SONAR_PROJECT_KEY }}" \
+            /k:"$SONAR_PROJECT_KEY" \
             /d:sonar.host.url="https://sonarcloud.io" \
-            /o:"${{ secrets.SONAR_ORGANIZATION }}" \
+            /o:"$SONAR_ORGANIZATION" \
             /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" \
-            /d:sonar.token="${{ secrets.SONAR_TOKEN }}"
-    
-      - name: Restore dependencies
+            /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.qualitygate.wait=true
+
+      # A compilação precisa ocorrer entre begin e end para o scanner .NET instrumentar o código.
+      - name: Restaurar dependências para análise
         run: dotnet restore ./src/PedeLogo.Catalogo.sln
 
-      - name: Run .NET build
-        run: |
-          dotnet build ./src/PedeLogo.Catalogo.sln \
-            --configuration Release \
-            --no-restore
+      - name: Compilar durante análise SonarCloud
+        run: dotnet build ./src/PedeLogo.Catalogo.sln --configuration Release --no-restore
 
-
-      - name: sonnar end scanner
-        run: |
-          dotnet sonarscanner end \
-            /d:sonar.token="${{ secrets.SONAR_TOKEN }}" 
+      # Aguarda o Quality Gate: falhas de qualidade/segurança bloqueiam os próximos jobs.
+      - name: Finalizar análise e aguardar Quality Gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 
   app_ci:
-      if: github.event_name == 'pull_request'
-      needs: [teste_unitario, integration_test, sonarcloud]
-      uses: ./.github/workflows/App_CI.yaml
-      permissions:
-        contents: read
-        id-token: write
-        actions: write
-        issues: write
-      secrets: inherit  
+    name: 6 - Publicar imagem no ECR e executar deploy
+    if: github.event_name == 'pull_request'
+    # O Sonar é pós-merge na main; PRs seguem para ECR/deploy após testes e CodeQL aprovados.
+    needs: [testes_unitarios, testes_integracao, codeql]
+    uses: ./.github/workflows/App_CI.yaml
+    permissions:
+      contents: read
+      id-token: write
+      actions: write
+      issues: write
+    secrets: inherit 
