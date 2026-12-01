@@ -227,4 +227,4 @@ jobs:
       id-token: write
       actions: write
       issues: write
-    secrets: inherit
+    secrets: inherit 

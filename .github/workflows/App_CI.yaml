@@ -54,8 +54,7 @@ jobs:
       id-token: write
       actions: write
       issues: write
-    secrets: 
-       inherit: true
+    secrets: inherit
                   
 
       
