@@ -55,7 +55,7 @@ jobs:
       actions: write
       issues: write
     secrets: 
-       AWS_ROLE: ${{ secrets.AWS_ROLE }}
+       inherit: true
                   
 
       
