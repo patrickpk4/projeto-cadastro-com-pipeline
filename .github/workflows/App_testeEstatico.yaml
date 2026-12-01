@@ -2,7 +2,8 @@ name: Pipeline de qualidade e testes do App
 
 on:
   push:
-    branches: [feature/**, hotfix/**]
+    # Build, testes e CodeQL também rodam em feature/hotfix; o push na main dispara a análise Sonar pós-merge.
+    branches: [feature/**, hotfix/**, main]
     paths:
       - 'src/**'
       - '.github/workflows/App_testeEstatico.yaml'
@@ -158,6 +159,9 @@ jobs:
 
   sonarcloud:
     name: 5 - SonarCloud, cobertura e Quality Gate
+    # No plano Free, somente a main é analisada; PRs são analisados após o merge, não antes.
+    # Build, testes e CodeQL continuam validando feature/hotfix e PRs antes do merge.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [testes_unitarios, testes_integracao]
     runs-on: ubuntu-latest
     steps:
@@ -221,7 +225,8 @@ jobs:
   app_ci:
     name: 6 - Publicar imagem no ECR e executar deploy
     if: github.event_name == 'pull_request'
-    needs: [sonarcloud, codeql]
+    # O Sonar é pós-merge na main; PRs seguem para ECR/deploy após testes e CodeQL aprovados.
+    needs: [testes_unitarios, testes_integracao, codeql]
     uses: ./.github/workflows/App_CI.yaml
     permissions:
       contents: read
