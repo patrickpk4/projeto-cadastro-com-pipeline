@@ -36,9 +36,9 @@ jobs:
 
       - name: Set ECR image repository in manifest
         env:
-          ECR_REGISTRY: ${{ steps.ecr-login.outputs.registry }}
+          ECR_IMAGE: ${{ steps.ecr-login.outputs.registry }}/catalogo-api-staging:${{ github.sha }}-${{ github.run_attempt }}
         run: |
-          sed -i "s|__ECR_REGISTRY__|${ECR_REGISTRY}|g" \
+          sed -i "s|__ECR_REGISTRY__/catalogo-api:IMAGE_TAG|${ECR_IMAGE}|g" \
             k8s/cadastro-k8s/cadastro.yaml
 
       - name: Get hub ALB URL
@@ -76,7 +76,7 @@ jobs:
             k8s/mongodb-k8s/rolebinding-mongodb.yaml
 
           images: |
-            ${{ steps.ecr-login.outputs.registry }}/catalogo-api:${{ github.sha }}-${{ github.run_attempt }}
+            ${{ steps.ecr-login.outputs.registry }}/catalogo-api-staging:${{ github.sha }}-${{ github.run_attempt }}
 
       - name: ZAP Scan - smoke test
         uses: zaproxy/action-api-scan@v0.10.0

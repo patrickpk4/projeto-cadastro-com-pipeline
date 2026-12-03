@@ -5,6 +5,11 @@ name: Terraform static checks
 on:
   pull_request:
     branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra_*.yaml"
+      - ".github/workflows/infra_reusable_terraform_plan.yaml"
+      - ".github/checkov/**"
   push:
     branches:
       - "feature/**"
