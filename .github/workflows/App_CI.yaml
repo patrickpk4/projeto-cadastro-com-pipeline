@@ -34,12 +34,12 @@ jobs:
           context: .
           file: ./src/PedeLogo.Catalogo.Api/Dockerfile
           push: true
-          tags: ${{ steps.ecr-login.outputs.registry }}/catalogo-api:${{ github.sha }}-${{ github.run_attempt }}
+          tags: ${{ steps.ecr-login.outputs.registry }}/catalogo-api-staging:${{ github.sha }}-${{ github.run_attempt }}
 
       - name: Scan Docker image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ steps.ecr-login.outputs.registry }}/catalogo-api:${{ github.sha }}-${{ github.run_attempt }}
+          image-ref: ${{ steps.ecr-login.outputs.registry }}/catalogo-api-staging:${{ github.sha }}-${{ github.run_attempt }}
           format: 'table'
           ignore-unfixed: true
           severity: CRITICAL
