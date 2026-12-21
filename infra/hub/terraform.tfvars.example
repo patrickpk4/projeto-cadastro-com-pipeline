@@ -1,5 +1,10 @@
-# exemplo de como usar o tfvrs 
-aws_region  = "us-east-1"
+# Exemplo dos valores fornecidos ao root Terraform do hub.
+# Revise os CIDRs e os nomes dos clusters antes de aplicar.
+
+# Região AWS onde os recursos compartilhados do hub serão criados.
+aws_region = "us-east-1"
+
+# Estrutura de rede compartilhada do hub.
 vpc = {
   cidr_block           = "10.11.0.0/16"
   availability_zones   = ["us-east-1a", "us-east-1b"]
@@ -8,7 +13,10 @@ vpc = {
   transit_subnets_cidr = ["10.11.11.0/24", "10.11.12.0/24"]
 }
 
+# VPCs spoke às quais o hub deve conhecer para rotas e isolamento.
 peer_vpc_cidrs = ["10.1.0.0/16", "10.2.0.0/16"]
+
+# Associa cada ambiente ao nome do cluster EKS usado pelo roteamento compartilhado.
 cluster_names = {
   staging    = "EKSstaging"
   production = "EKSproduction"

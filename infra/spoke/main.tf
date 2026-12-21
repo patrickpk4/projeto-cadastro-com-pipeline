@@ -1,3 +1,4 @@
+# Consulta o recurso ou estado externo "terraform_remote_state" sem criá-lo; os dados obtidos são usados pelas configurações abaixo ou neste arquivo.
 data "terraform_remote_state" "hub" {
   backend = "s3"
 
@@ -8,9 +9,11 @@ data "terraform_remote_state" "hub" {
   }
 }
 
+# Cria a VPC e mantém o isolamento de rede compartilhado entre os recursos deste ambiente.
 module "vpc" {
   source               = "../modules/vpc"
   name                 = "${var.environment}-vpc"
+  cluster_name         = var.cluster_name
   cidr_block           = var.vpc.cidr_block
   availability_zones   = var.vpc.availability_zones
   public_subnets_cidr  = var.vpc.public_subnets_cidr
@@ -18,6 +21,7 @@ module "vpc" {
   transit_subnets_cidr = var.vpc.transit_subnets_cidr
 }
 
+# Instancia o cluster EKS do ambiente com a rede, versão Kubernetes e node pools informados.
 module "eks" {
   count = 1
   # This commit is the upstream v21.30.2 release
@@ -47,6 +51,7 @@ module "eks" {
   }
 }
 
+# Gerencia o security group ou regra "aws_vpc_security_group_ingress_rule" que controla o tráfego permitido.
 resource "aws_vpc_security_group_ingress_rule" "alb_to_eks" {
   count = 1
 

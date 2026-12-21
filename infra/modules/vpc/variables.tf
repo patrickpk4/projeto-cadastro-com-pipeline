@@ -3,6 +3,12 @@ variable "name" {
   type = string
 }
 
+# Cluster EKS associado às subnets para descoberta pelo AWS Load Balancer Controller.
+variable "cluster_name" {
+  type    = string
+  default = ""
+}
+
 # Faixa de endereços IP reservada para a VPC.
 variable "cidr_block" {
   type = string

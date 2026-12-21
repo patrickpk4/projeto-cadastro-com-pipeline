@@ -1,16 +1,25 @@
-# exemplo de como configurar seu tfvars
+# Exemplo dos valores fornecidos ao root Terraform do spoke de staging.
+# Revise CIDRs e nomes antes de usar este conteúdo em plans/applies reais.
+
+# Região AWS onde os recursos de staging serão criados.
 aws_region         = "us-east-1"
+# Ambiente selecionado; o valor aparece em nomes de recursos e tags.
 environment        = "staging"
+# Nome lógico do cluster EKS criado neste spoke.
 cluster_name       = "EKSstaging"
+# Versão Kubernetes solicitada ao módulo EKS.
 kubernetes_version = "1.35"
+# Tipos de node pools gerenciados pelo EKS neste ambiente.
 nodepools          = ["general-purpose", "system"]
 
+# Define a VPC de staging e distribui a rede em subnets públicas e privadas.
 vpc = {
   cidr_block           = "10.1.0.0/16"
   availability_zones   = ["us-east-1a", "us-east-1b"]
-  public_subnets_cidr  = []
+  public_subnets_cidr  = ["10.1.1.0/24", "10.1.2.0/24"]
   private_subnets_cidr = ["10.1.11.0/24", "10.1.12.0/24"]
   transit_subnets_cidr = []
 }
 
+# CIDRs das redes peer usados para regras de isolamento no Transit Gateway.
 peer_vpc_cidrs = ["10.2.0.0/16"]

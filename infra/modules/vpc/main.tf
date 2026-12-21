@@ -10,6 +10,7 @@ resource "aws_vpc" "vpc" {
   }
 }
 
+# Gerencia o security group ou regra "aws_default_security_group" que controla o tráfego permitido.
 resource "aws_default_security_group" "default" {
   vpc_id  = aws_vpc.vpc.id
   ingress = []
@@ -29,10 +30,14 @@ resource "aws_subnet" "public_subnet" {
   availability_zone       = var.availability_zones[count.index]
   map_public_ip_on_launch = false
 
-  tags = {
-    Name      = "${var.name}-public-${count.index + 1}"
-    terraform = "true"
-  }
+  tags = merge(
+    {
+      Name                     = "${var.name}-public-${count.index + 1}"
+      terraform                = "true"
+      "kubernetes.io/role/elb" = "1"
+    },
+    var.cluster_name != "" ? { "kubernetes.io/cluster/${var.cluster_name}" = "shared" } : {}
+  )
 }
 
 # Cria as subnets privadas usadas pelos workloads.
@@ -43,10 +48,52 @@ resource "aws_subnet" "private_subnet" {
   availability_zone       = var.availability_zones[count.index]
   map_public_ip_on_launch = false
 
+  tags = merge(
+    {
+      Name                              = "${var.name}-private-${count.index + 1}"
+      terraform                         = "true"
+      "kubernetes.io/role/internal-elb" = "1"
+    },
+    var.cluster_name != "" ? { "kubernetes.io/cluster/${var.cluster_name}" = "shared" } : {}
+  )
+}
+
+# Public subnets used by internet-facing load balancers have direct Internet
+# egress. Worker-node egress continues to use the spoke private route to the hub TGW.
+resource "aws_internet_gateway" "spoke" {
+  count  = length(var.public_subnets_cidr) > 0 ? 1 : 0
+  vpc_id = aws_vpc.vpc.id
+
   tags = {
-    Name      = "${var.name}-private-${count.index + 1}"
+    Name      = "${var.name}-igw"
     terraform = "true"
   }
+}
+
+# Gerencia a rota/recurso de roteamento "aws_route_table" usado para direcionar tráfego entre redes.
+resource "aws_route_table" "public" {
+  count  = length(var.public_subnets_cidr) > 0 ? 1 : 0
+  vpc_id = aws_vpc.vpc.id
+
+  tags = {
+    Name      = "${var.name}-public"
+    terraform = "true"
+  }
+}
+
+# Gerencia a rota/recurso de roteamento "aws_route" usado para direcionar tráfego entre redes.
+resource "aws_route" "public_internet" {
+  count                  = length(var.public_subnets_cidr) > 0 ? 1 : 0
+  route_table_id         = aws_route_table.public[0].id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = aws_internet_gateway.spoke[0].id
+}
+
+# Gerencia a rota/recurso de roteamento "aws_route_table_association" usado para direcionar tráfego entre redes.
+resource "aws_route_table_association" "public" {
+  count          = length(var.public_subnets_cidr)
+  subnet_id      = aws_subnet.public_subnet[count.index].id
+  route_table_id = aws_route_table.public[0].id
 }
 
 # Cria subnets dedicadas ao attachment do Transit Gateway na VPC hub.

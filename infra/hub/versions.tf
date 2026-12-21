@@ -1,3 +1,4 @@
+# Declara os requisitos mínimos deste root ou módulo: versão do Terraform, providers e backend, quando aplicável.
 terraform {
   required_version = ">= 1.10.0"
 

@@ -1,16 +1,25 @@
+# Exemplo dos valores fornecidos ao root Terraform do spoke de production.
+# Revise CIDRs e nomes antes de usar este conteúdo em plans/applies reais.
 
+# Região AWS onde os recursos de production serão criados.
 aws_region         = "us-east-1"
+# Ambiente selecionado; o valor aparece em nomes de recursos e tags.
 environment        = "production"
+# Nome lógico do cluster EKS criado neste spoke.
 cluster_name       = "EKSproduction"
+# Versão Kubernetes solicitada ao módulo EKS.
 kubernetes_version = "1.35"
+# Tipos de node pools gerenciados pelo EKS neste ambiente.
 nodepools          = ["general-purpose", "system"]
 
+# Define a VPC de production e distribui a rede em subnets públicas e privadas.
 vpc = {
   cidr_block           = "10.2.0.0/16"
   availability_zones   = ["us-east-1a", "us-east-1b"]
-  public_subnets_cidr  = []
+  public_subnets_cidr  = ["10.2.1.0/24", "10.2.2.0/24"]
   private_subnets_cidr = ["10.2.11.0/24", "10.2.12.0/24"]
   transit_subnets_cidr = []
 }
 
+# CIDRs das redes peer usados para regras de isolamento no Transit Gateway.
 peer_vpc_cidrs = ["10.1.0.0/16"]
