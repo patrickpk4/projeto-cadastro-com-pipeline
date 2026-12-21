@@ -13,6 +13,7 @@ output "private_subnet_ids" {
   value = aws_subnet.private_subnet[*].id
 }
 
+# Expõe o valor calculado "transit_subnet_ids" para consumo por outro root, módulo ou pipeline.
 output "transit_subnet_ids" {
   value = aws_subnet.transit_subnet[*].id
 }

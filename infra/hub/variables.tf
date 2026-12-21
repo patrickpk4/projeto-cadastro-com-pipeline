@@ -1,21 +1,26 @@
+# Declara a entrada "aws_region" usada para parametrizar este root ou módulo.
 variable "aws_region" {
   type    = string
   default = "us-east-1"
 }
 
+# Declara a entrada "owner" usada para parametrizar este root ou módulo.
 variable "owner" {
   type    = string
   default = "lab"
 }
 
+# Declara a entrada "peer_vpc_cidrs" usada para parametrizar este root ou módulo.
 variable "peer_vpc_cidrs" {
   type = list(string)
 }
 
+# Declara a entrada "cluster_names" usada para parametrizar este root ou módulo.
 variable "cluster_names" {
   type = map(string)
 }
 
+# Cria a VPC e mantém o isolamento de rede compartilhado entre os recursos deste ambiente.
 variable "vpc" {
   type = object({
     cidr_block           = string

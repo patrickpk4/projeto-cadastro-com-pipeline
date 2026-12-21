@@ -1,3 +1,4 @@
+# Gerencia o security group ou regra "aws_security_group" que controla o tráfego permitido.
 resource "aws_security_group" "hub_load_balancer" {
   name        = "hub-load-balancer"
   description = "Allow public HTTP traffic to the hub load balancer"
@@ -36,6 +37,7 @@ resource "aws_security_group" "hub_load_balancer" {
   }
 }
 
+# Gerencia o recurso de infraestrutura "aws_lb" declarado pelo bloco abaixo.
 resource "aws_lb" "hub" {
   name                       = "hub-public"
   internal                   = false
@@ -50,6 +52,7 @@ resource "aws_lb" "hub" {
   }
 }
 
+# Gerencia o recurso de infraestrutura "aws_lb_target_group" declarado pelo bloco abaixo.
 resource "aws_lb_target_group" "environment" {
   for_each = var.target_group_cluster_names
 
@@ -74,6 +77,7 @@ resource "aws_lb_target_group" "environment" {
   }
 }
 
+# Gerencia o recurso de infraestrutura "aws_lb_listener" declarado pelo bloco abaixo.
 resource "aws_lb_listener" "environment" {
   for_each = {
     staging    = 80

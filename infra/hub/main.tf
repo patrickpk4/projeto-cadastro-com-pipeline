@@ -1,3 +1,4 @@
+# Cria a VPC e mantém o isolamento de rede compartilhado entre os recursos deste ambiente.
 module "vpc" {
   source = "../modules/vpc"
 
@@ -9,6 +10,7 @@ module "vpc" {
   transit_subnets_cidr = var.vpc.transit_subnets_cidr
 }
 
+# Instancia o módulo de rede responsável pelo acesso público, saída pela Internet e conectividade de rede.
 module "network" {
   count  = 1
   source = "../modules/network"
@@ -20,6 +22,7 @@ module "network" {
   target_group_cluster_names = var.cluster_names
 }
 
+# Instancia o módulo central do Transit Gateway usado para interligar hub e spokes.
 module "transit_gateway" {
   count  = 1
   source = "../modules/transit-gateway"
