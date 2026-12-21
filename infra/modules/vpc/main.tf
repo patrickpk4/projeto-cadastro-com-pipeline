@@ -12,7 +12,8 @@ resource "aws_vpc" "vpc" {
 
 # Gerencia o security group ou regra "aws_default_security_group" que controla o tráfego permitido.
 resource "aws_default_security_group" "default" {
-  vpc_id  = aws_vpc.vpc.id
+  vpc_id = aws_vpc.vpc.id
+  # O SG padrão é fechado deliberadamente: regras necessárias devem ser explícitas nos SGs dos recursos.
   ingress = []
   egress  = []
 
@@ -58,10 +59,10 @@ resource "aws_subnet" "private_subnet" {
   )
 }
 
-# Public subnets used by internet-facing load balancers have direct Internet
-# egress. Worker-node egress continues to use the spoke private route to the hub TGW.
+# As subnets públicas dos spokes oferecem saída direta pela Internet para ALBs voltados à Internet.
+# A saída dos nós dos clusters continua pelas subnets privadas e pelo Transit Gateway do hub.
 resource "aws_internet_gateway" "spoke" {
-  count  = length(var.public_subnets_cidr) > 0 ? 1 : 0
+  count  = var.cluster_name != "" && length(var.public_subnets_cidr) > 0 ? 1 : 0
   vpc_id = aws_vpc.vpc.id
 
   tags = {
@@ -72,7 +73,7 @@ resource "aws_internet_gateway" "spoke" {
 
 # Gerencia a rota/recurso de roteamento "aws_route_table" usado para direcionar tráfego entre redes.
 resource "aws_route_table" "public" {
-  count  = length(var.public_subnets_cidr) > 0 ? 1 : 0
+  count  = var.cluster_name != "" && length(var.public_subnets_cidr) > 0 ? 1 : 0
   vpc_id = aws_vpc.vpc.id
 
   tags = {
@@ -83,7 +84,7 @@ resource "aws_route_table" "public" {
 
 # Gerencia a rota/recurso de roteamento "aws_route" usado para direcionar tráfego entre redes.
 resource "aws_route" "public_internet" {
-  count                  = length(var.public_subnets_cidr) > 0 ? 1 : 0
+  count                  = var.cluster_name != "" && length(var.public_subnets_cidr) > 0 ? 1 : 0
   route_table_id         = aws_route_table.public[0].id
   destination_cidr_block = "0.0.0.0/0"
   gateway_id             = aws_internet_gateway.spoke[0].id
@@ -91,7 +92,7 @@ resource "aws_route" "public_internet" {
 
 # Gerencia a rota/recurso de roteamento "aws_route_table_association" usado para direcionar tráfego entre redes.
 resource "aws_route_table_association" "public" {
-  count          = length(var.public_subnets_cidr)
+  count          = var.cluster_name != "" ? length(var.public_subnets_cidr) : 0
   subnet_id      = aws_subnet.public_subnet[count.index].id
   route_table_id = aws_route_table.public[0].id
 }

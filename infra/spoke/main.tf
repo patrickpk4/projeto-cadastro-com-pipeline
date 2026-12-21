@@ -24,7 +24,7 @@ module "vpc" {
 # Instancia o cluster EKS do ambiente com a rede, versão Kubernetes e node pools informados.
 module "eks" {
   count = 1
-  # This commit is the upstream v21.30.2 release
+  # Commit upstream correspondente ao release v21.30.2 do módulo EKS.
   source             = "git::https://github.com/terraform-aws-modules/terraform-aws-eks.git?ref=25c846a384bc66d16cc801d2f851431deb38de5d"
   name               = var.cluster_name
   kubernetes_version = var.kubernetes_version
@@ -55,6 +55,7 @@ module "eks" {
 resource "aws_vpc_security_group_ingress_rule" "alb_to_eks" {
   count = 1
 
+  # Autoriza somente o tráfego HTTP na porta 8080 recebido do SG do ALB compartilhado do hub.
   description                  = "Application traffic from the shared hub ALB"
   security_group_id            = module.eks[0].cluster_primary_security_group_id
   referenced_security_group_id = data.terraform_remote_state.hub.outputs.hub_load_balancer_security_group_id

@@ -4,6 +4,7 @@ resource "aws_security_group" "hub_load_balancer" {
   description = "Allow public HTTP traffic to the hub load balancer"
   vpc_id      = var.vpc_id
 
+  # Entrada pública HTTP em 80 para staging; o laboratório não usa HTTPS neste ponto.
   ingress {
     description = "Staging HTTP listener"
     from_port   = 80
@@ -12,6 +13,7 @@ resource "aws_security_group" "hub_load_balancer" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  # Entrada pública HTTP em 8080 para production; o laboratório não usa HTTPS neste ponto.
   ingress {
     description = "Production HTTP listener"
     from_port   = 8080
@@ -20,6 +22,7 @@ resource "aws_security_group" "hub_load_balancer" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  # Saída limitada à porta 8080 dos CIDRs dos spokes informados ao módulo.
   dynamic "egress" {
     for_each = var.target_vpc_cidr_blocks
     content {
